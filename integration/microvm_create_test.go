@@ -17,9 +17,13 @@ import (
 
 var _ = suite("compute/microvm/create", func(t *testing.T, when spec.G, it spec.S) {
 	var (
-		expect       *require.Assertions
-		server       *httptest.Server
-		gotEgressRaw any
+		expect                *require.Assertions
+		server                *httptest.Server
+		gotEgressRaw          any
+		gotEntrypoint         any
+		gotCommand            any
+		gotImageMounts        any
+		gotRegistryCredential any
 	)
 
 	it.Before(func() {
@@ -47,8 +51,15 @@ var _ = suite("compute/microvm/create", func(t *testing.T, when spec.G, it spec.
 				expect.Equal("sammy-microvm", got["name"])
 				expect.Equal("nyc1", got["region"])
 				expect.Equal(map[string]any{"cpu": float64(2), "memory": float64(4096)}, got["size"])
+				if source, ok := got["source"].(map[string]any); ok {
+					gotRegistryCredential = source["registry_credential"]
+					delete(source, "registry_credential")
+				}
 				expect.Equal(map[string]any{"oci_ref": "docker.io/library/nginx:1.27"}, got["source"])
 				gotEgressRaw = got["egress_policy"]
+				gotEntrypoint = got["entrypoint"]
+				gotCommand = got["command"]
+				gotImageMounts = got["image_mounts"]
 
 				w.WriteHeader(http.StatusCreated)
 				w.Write([]byte(microVMCreateResponse))
@@ -105,6 +116,88 @@ var _ = suite("compute/microvm/create", func(t *testing.T, when spec.G, it spec.
 					map[string]any{"ip": "203.0.113.5"},
 				},
 			}, gotEgressRaw)
+		})
+	})
+
+	when("entrypoint and command flags are passed", func() {
+		it("sends each flag value as one argv element", func() {
+			cmd := exec.Command(builtBinaryPath,
+				"-t", "some-magic-token",
+				"-u", server.URL,
+				"compute", "microvm", "create", "sammy-microvm",
+				"--region", "nyc1",
+				"--cpu", "2",
+				"--memory", "4096",
+				"--oci-ref", "docker.io/library/nginx:1.27",
+				"--entrypoint", "/bin/sh",
+				"--entrypoint=-c",
+				"--command", "echo a,b && exec nginx -g 'daemon off;'",
+			)
+
+			output, err := cmd.CombinedOutput()
+			expect.NoError(err, fmt.Sprintf("received error output: %s", output))
+			expect.Equal([]any{"/bin/sh", "-c"}, gotEntrypoint)
+			expect.Equal([]any{"echo a,b && exec nginx -g 'daemon off;'"}, gotCommand)
+		})
+	})
+
+	when("image mount flags are passed", func() {
+		it("sends each mount without splitting on the comma", func() {
+			cmd := exec.Command(builtBinaryPath,
+				"-t", "some-magic-token",
+				"-u", server.URL,
+				"compute", "microvm", "create", "sammy-microvm",
+				"--region", "nyc1",
+				"--cpu", "2",
+				"--memory", "4096",
+				"--oci-ref", "docker.io/library/nginx:1.27",
+				"--image-mount", "oci_ref=registry.digitalocean.com/hedra/supervisor:1.4,target=/opt/supervisor",
+				"--image-mount", "oci_ref=example.com/tools:1,target=/opt/tools",
+			)
+
+			output, err := cmd.CombinedOutput()
+			expect.NoError(err, fmt.Sprintf("received error output: %s", output))
+			expect.Equal([]any{
+				map[string]any{"oci_ref": "registry.digitalocean.com/hedra/supervisor:1.4", "target": "/opt/supervisor"},
+				map[string]any{"oci_ref": "example.com/tools:1", "target": "/opt/tools"},
+			}, gotImageMounts)
+		})
+	})
+
+	when("image mount is combined with a checkpoint", func() {
+		it("returns an error", func() {
+			cmd := exec.Command(builtBinaryPath,
+				"-t", "some-magic-token",
+				"-u", server.URL,
+				"compute", "microvm", "create", "sammy-microvm",
+				"--checkpoint-id", "chk-1",
+				"--image-mount", "oci_ref=busybox:1.36,target=/opt/tools",
+			)
+
+			output, err := cmd.CombinedOutput()
+			expect.Error(err)
+			expect.Contains(string(output), "--image-mount is only valid with --oci-ref")
+		})
+	})
+
+	when("the registry credential password is read from stdin", func() {
+		it("sends the login and does not print the password", func() {
+			cmd := exec.Command(builtBinaryPath,
+				"-t", "some-magic-token",
+				"-u", server.URL,
+				"compute", "microvm", "create", "sammy-microvm",
+				"--region", "nyc1",
+				"--cpu", "2",
+				"--memory", "4096",
+				"--oci-ref", "docker.io/library/nginx:1.27",
+				"--registry-credential", "AWS=-",
+			)
+			cmd.Stdin = strings.NewReader("registry-token\n")
+
+			output, err := cmd.CombinedOutput()
+			expect.NoError(err, fmt.Sprintf("received error output: %s", output))
+			expect.Equal(map[string]any{"username": "AWS", "password": "registry-token"}, gotRegistryCredential)
+			expect.NotContains(string(output), "registry-token")
 		})
 	})
 

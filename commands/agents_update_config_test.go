@@ -16,6 +16,7 @@ package commands
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -158,6 +159,144 @@ func TestRunAgentsUpdate_ConfigFailedReverted(t *testing.T) {
 	})
 }
 
+const updateConfigPermissionsManifest = "permissions:\n  default: ask\n  rules:\n    - tool: bash\n      match:\n        command: \"rm -rf *\"\n      action: deny\n    - tool: do.actions/exa_web_search\n      action: allow\n"
+
+func TestRunAgentsUpdate_ConfigSendsPermissions(t *testing.T) {
+	old := sessionReadyPollInterval
+	sessionReadyPollInterval = time.Millisecond
+	defer func() { sessionReadyPollInterval = old }()
+
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ManifestYAML: updateConfigPermissionsManifest}).
+			Return(&godo.HostedAgentSessionConfigUpdateResponse{
+				Session: updateSession(godo.HostedAgentSessionStatusUpdating, &godo.HostedAgentSessionConfigUpdate{State: godo.HostedAgentSessionConfigUpdateStateApplying}),
+				Outcome: godo.HostedAgentSessionConfigUpdateOutcomeAccepted,
+			}, nil)
+		tm.hostedAgents.EXPECT().GetSession(updateConfigSessionID).
+			Return(&do.HostedAgentSession{HostedAgentSession: updateSession(godo.HostedAgentSessionStatusReady, &godo.HostedAgentSessionConfigUpdate{
+				State:    godo.HostedAgentSessionConfigUpdateStateApplied,
+				Sections: []string{"permissions"},
+			})}, nil)
+
+		var buf bytes.Buffer
+		config.Out = &buf
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentSpec, writeUpdateSpec(t, updateConfigPermissionsManifest))
+
+		require.NoError(t, RunAgentsUpdate(config))
+		assert.Contains(t, buf.String(), "updated")
+	})
+}
+
+func TestRunAgentsUpdate_ConfigPermissionsRefused(t *testing.T) {
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		refusal := `permissions can't change live on hermes for: bash rule "rm -rf *" (only do.actions allow/deny rules and an allow or deny default action can change on this agent). Remove these changes and send the update again (update_unsupported)`
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ManifestYAML: updateConfigPermissionsManifest}).
+			Return(nil, errors.New(refusal))
+
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentSpec, writeUpdateSpec(t, updateConfigPermissionsManifest))
+
+		// No GetSession expectation: a refused update must not poll.
+		err := RunAgentsUpdate(config)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), refusal)
+	})
+}
+
+func TestRunAgentsUpdate_NothingToUpdateNamesPermissionsAndSkills(t *testing.T) {
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		config.Args = []string{updateConfigSessionID}
+
+		err := RunAgentsUpdate(config)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "tools, env, secrets, permissions or skills")
+	})
+}
+
+const updateConfigSkillsManifest = "skills:\n  - name: release-checklist\n    description: Use when preparing a release.\n    instructions: |\n      1. Bump the version.\n      2. Tag the release.\n"
+
+func TestRunAgentsUpdate_ConfigSendsSkills(t *testing.T) {
+	old := sessionReadyPollInterval
+	sessionReadyPollInterval = time.Millisecond
+	defer func() { sessionReadyPollInterval = old }()
+
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ManifestYAML: updateConfigSkillsManifest}).
+			Return(&godo.HostedAgentSessionConfigUpdateResponse{
+				Session: updateSession(godo.HostedAgentSessionStatusUpdating, &godo.HostedAgentSessionConfigUpdate{State: godo.HostedAgentSessionConfigUpdateStateApplying}),
+				Outcome: godo.HostedAgentSessionConfigUpdateOutcomeAccepted,
+			}, nil)
+		tm.hostedAgents.EXPECT().GetSession(updateConfigSessionID).
+			Return(&do.HostedAgentSession{HostedAgentSession: updateSession(godo.HostedAgentSessionStatusReady, &godo.HostedAgentSessionConfigUpdate{
+				State:    godo.HostedAgentSessionConfigUpdateStateApplied,
+				Sections: []string{"skills"},
+			})}, nil)
+
+		var buf bytes.Buffer
+		config.Out = &buf
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentSpec, writeUpdateSpec(t, updateConfigSkillsManifest))
+
+		require.NoError(t, RunAgentsUpdate(config))
+		assert.Contains(t, buf.String(), "updated")
+	})
+}
+
+func TestRunAgentsUpdate_ConfigSkillsRefused(t *testing.T) {
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		refusal := "skills cannot be updated on a running hermes session (update_unsupported); create a new session to change skills"
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ManifestYAML: updateConfigSkillsManifest}).
+			Return(nil, errors.New(refusal))
+
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentSpec, writeUpdateSpec(t, updateConfigSkillsManifest))
+
+		// No GetSession expectation: a refused update must not poll.
+		err := RunAgentsUpdate(config)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), refusal)
+	})
+}
+
+// An agent that refuses the new skills fails the update with update_failed;
+// the session keeps its previous skills.
+func TestRunAgentsUpdate_ConfigSkillsRefusedByTheAgent(t *testing.T) {
+	old := sessionReadyPollInterval
+	sessionReadyPollInterval = time.Millisecond
+	defer func() { sessionReadyPollInterval = old }()
+
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		const detail = "the agent could not take the new skills"
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ManifestYAML: updateConfigSkillsManifest}).
+			Return(&godo.HostedAgentSessionConfigUpdateResponse{
+				Session: updateSession(godo.HostedAgentSessionStatusUpdating, &godo.HostedAgentSessionConfigUpdate{State: godo.HostedAgentSessionConfigUpdateStateApplying}),
+				Outcome: godo.HostedAgentSessionConfigUpdateOutcomeAccepted,
+			}, nil)
+		tm.hostedAgents.EXPECT().GetSession(updateConfigSessionID).
+			Return(&do.HostedAgentSession{HostedAgentSession: updateSession(godo.HostedAgentSessionStatusReady, &godo.HostedAgentSessionConfigUpdate{
+				State:    godo.HostedAgentSessionConfigUpdateStateFailed,
+				Error:    godo.HostedAgentSessionConfigUpdateErrorUpdateFailed,
+				Detail:   detail,
+				Reverted: true,
+				Sections: []string{"skills"},
+			})}, nil)
+
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentSpec, writeUpdateSpec(t, updateConfigSkillsManifest))
+
+		err := RunAgentsUpdate(config)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), detail)
+		assert.Contains(t, err.Error(), "reverted")
+	})
+}
+
 func TestRunAgentsUpdate_ConfigRejectsResumeOnTopoffAlongside(t *testing.T) {
 	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
 		config.Args = []string{updateConfigSessionID}
@@ -237,4 +376,78 @@ func TestUpdatingStatusDisplay(t *testing.T) {
 
 func contextWithTimeoutForTest(d time.Duration) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), d)
+}
+
+func effortPtr(s string) *string { return &s }
+
+func TestRunAgentsUpdate_EffortSendsTheSettingAndWaits(t *testing.T) {
+	old := sessionReadyPollInterval
+	sessionReadyPollInterval = time.Millisecond
+	defer func() { sessionReadyPollInterval = old }()
+
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		changes := &godo.HostedAgentSessionConfigChanges{}
+		applying := &godo.HostedAgentSessionConfigUpdate{UpdateID: "u1", State: godo.HostedAgentSessionConfigUpdateStateApplying, Changes: changes}
+		applied := &godo.HostedAgentSessionConfigUpdate{UpdateID: "u1", State: godo.HostedAgentSessionConfigUpdateStateApplied, Changes: changes}
+
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ReasoningEffort: effortPtr("high")}).
+			Return(&godo.HostedAgentSessionConfigUpdateResponse{
+				Session: updateSession(godo.HostedAgentSessionStatusUpdating, applying),
+				Outcome: godo.HostedAgentSessionConfigUpdateOutcomeAccepted,
+			}, nil)
+		tm.hostedAgents.EXPECT().GetSession(updateConfigSessionID).
+			Return(&do.HostedAgentSession{HostedAgentSession: updateSession(godo.HostedAgentSessionStatusReady, applied)}, nil)
+
+		var buf bytes.Buffer
+		config.Out = &buf
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentEffort, "HIGH")
+
+		require.NoError(t, RunAgentsUpdate(config))
+		assert.Contains(t, buf.String(), "updated")
+	})
+}
+
+func TestRunAgentsUpdate_EffortDefaultClearsIt(t *testing.T) {
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		tm.hostedAgents.EXPECT().
+			UpdateSessionConfig(updateConfigSessionID, &godo.HostedAgentSessionConfigUpdateRequest{ReasoningEffort: effortPtr("")}).
+			Return(&godo.HostedAgentSessionConfigUpdateResponse{
+				Session: updateSession(godo.HostedAgentSessionStatusReady, nil),
+				Outcome: godo.HostedAgentSessionConfigUpdateOutcomeUnchanged,
+			}, nil)
+
+		var buf bytes.Buffer
+		config.Out = &buf
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentEffort, "default")
+
+		require.NoError(t, RunAgentsUpdate(config))
+		assert.Contains(t, buf.String(), "nothing to change")
+	})
+}
+
+func TestRunAgentsUpdate_EffortRefusesALevelItDoesNotKnowBeforeTheCall(t *testing.T) {
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentEffort, "turbo")
+
+		// No UpdateSessionConfig expectation: the call is never made.
+		err := RunAgentsUpdate(config)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "must be one of low, medium, high, xhigh, max")
+	})
+}
+
+func TestRunAgentsUpdate_EffortCannotBeCombinedWithOtherSettings(t *testing.T) {
+	withTestClient(t, func(config *CmdConfig, tm *tcMocks) {
+		config.Args = []string{updateConfigSessionID}
+		config.Doit.Set(config.NS, doctl.ArgAgentEffort, "high")
+		config.Doit.Set(config.NS, doctl.ArgAgentName, "renamed")
+
+		err := RunAgentsUpdate(config)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cannot be combined")
+	})
 }

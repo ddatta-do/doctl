@@ -155,6 +155,8 @@ const (
 	ArgHA = "ha"
 	// ArgIsolatedWorkers is a cluster's isolated workers argument.
 	ArgIsolatedWorkers = "isolated-workers"
+	// ArgMaxPodsPerNode is a cluster's maximum pods per node argument.
+	ArgMaxPodsPerNode = "max-pods-per-node"
 	// ArgGPUOperatorReady is a cluster's GPU operator ready argument.
 	ArgGPUOperatorReady = "gpu-operator-ready"
 	// ArgEnableControlPlaneFirewall enable control plane firewall.
@@ -253,6 +255,8 @@ const (
 	ArgSnapshotDesc = "snapshot-desc"
 	// ArgResourceType is the resource type for snapshot.
 	ArgResourceType = "resource"
+	// ArgResources is a list of resource names to filter by.
+	ArgResources = "resources"
 	// ArgBackups is an enable backups argument.
 	ArgBackups = "enable-backups"
 	// ArgDropletBackupPolicyPlan sets a frequency plan for backups.
@@ -803,6 +807,27 @@ const (
 	// ArgInsightsPerPage is the page size for an Insights list operation.
 	ArgInsightsPerPage = "per-page"
 
+	// ArgInsightsEndpoint is an Insights log-export destination HTTPS endpoint.
+	ArgInsightsEndpoint = "endpoint"
+
+	// ArgInsightsEnabled filters or sets whether an Insights resource is enabled.
+	ArgInsightsEnabled = "enabled"
+
+	// ArgInsightsHeader is a non-secret log-export header in name=value form.
+	ArgInsightsHeader = "header"
+
+	// ArgInsightsHeaderSecret is a secret log-export header in name=value form.
+	ArgInsightsHeaderSecret = "header-secret"
+
+	// ArgInsightsDestinationUUID is a log-export destination UUID.
+	ArgInsightsDestinationUUID = "destination-uuid"
+
+	// ArgInsightsSort selects the field used to sort Insights list results.
+	ArgInsightsSort = "sort"
+
+	// ArgInsightsSortDirection selects the Insights list sort direction.
+	ArgInsightsSortDirection = "sort-direction"
+
 	// Security Args
 
 	// ArgSecurityScanResources are the resources to scan.
@@ -966,6 +991,10 @@ const (
 	// ArgAgentName is the name of the agent.
 	ArgAgentName = "name"
 
+	// ArgAgentKeepWarm exempts a session from idle auto-pause, or ends the
+	// exemption when set to false.
+	ArgAgentKeepWarm = "keep-warm"
+
 	// ArgAgentSpec is the path to an agent spec file.
 	ArgAgentSpec = "spec"
 
@@ -1114,6 +1143,14 @@ const (
 	// ArgAgentTriggerTimezone is the IANA timezone for kind=cron.
 	ArgAgentTriggerTimezone = "timezone"
 
+	// ArgAgentStrict makes manifest validation treat warnings as errors.
+	ArgAgentStrict = "strict"
+
+	// ArgAgentAllowUnknownFields downgrades the "did you mean" near-miss errors
+	// for unknown manifest fields to warnings, so a field newer than this doctl
+	// does not block the command.
+	ArgAgentAllowUnknownFields = "allow-unknown-fields"
+
 	// ArgAgentFromConfig names an existing Agent Config, by ID or by name, to
 	// create a session from. Spelled to sit beside --from-checkpoint rather
 	// than next to --name, where --config-id read as "the config's name".
@@ -1165,10 +1202,17 @@ const (
 	// requestedSchema, passed to `agents approve` alongside the outcome.
 	ArgAgentHITLContent = "content"
 
+	// ArgAgentPretty indents each JSON event printed by `logs`.
+	ArgAgentPretty = "pretty"
+
 	// ArgAgentResumeOnTopoff opts a session in to automatic resumption when the
 	// team's prepayment balance is topped off after a low-balance pause. Set at
 	// create, or changed later on an existing session with `agents update`.
 	ArgAgentResumeOnTopoff = "resume-on-topoff"
+
+	// ArgAgentEffort sets the reasoning effort of a running session (`update
+	// --effort`).
+	ArgAgentEffort = "effort"
 
 	// ArgAgentWorkspace names the persistent workspace a new session attaches.
 	// Per-session: never part of an agents.yaml manifest.
@@ -1289,6 +1333,46 @@ const (
 
 	// ArgEvaluationDatasetParadigm filters or sets the evaluation dataset paradigm.
 	ArgEvaluationDatasetParadigm = "dataset-paradigm"
+
+	// ArgHarborName overrides the name of a published Harbor task, dataset, or job.
+	ArgHarborName = "name"
+	// ArgHarborQuery searches Harbor tasks by name.
+	ArgHarborQuery = "query"
+	// ArgHarborOut is the local folder Harbor downloads are written into.
+	ArgHarborOut = "out"
+	// ArgHarborTask is a Harbor task to run. It is repeatable.
+	ArgHarborTask = "task"
+	// ArgHarborTaskShort is the shorthand for ArgHarborTask. -t is taken by --access-token.
+	ArgHarborTaskShort = "T"
+	// ArgHarborDataset is the Harbor dataset to run.
+	ArgHarborDataset = "dataset"
+	// ArgHarborAgent is an agent to run. It is repeatable and paired with ArgHarborModel.
+	ArgHarborAgent = "agent"
+	// ArgHarborModel is the model an agent uses. It is repeatable and paired with ArgHarborAgent.
+	ArgHarborModel = "model"
+	// ArgHarborAttempts is how many times each agent attempts each task.
+	ArgHarborAttempts = "attempts"
+	// ArgHarborConcurrency is how many trials of a job run at once.
+	ArgHarborConcurrency = "concurrency"
+	// ArgHarborMaxRetries is how many times an errored trial is retried.
+	ArgHarborMaxRetries = "max-retries"
+	// ArgHarborIdempotencyKey makes a retried job submission return the original job.
+	ArgHarborIdempotencyKey = "idempotency-key"
+	// ArgHarborJobConfig is a Harbor job file in YAML or JSON. -c is doctl's
+	// own config file, so the job file cannot use that flag.
+	ArgHarborJobConfig = "job-config"
+	// ArgHarborPollInterval is how often a waiting Harbor command checks for progress.
+	ArgHarborPollInterval = "poll-interval"
+	// ArgHarborPreview sends Harbor requests to the preview lane of the API.
+	ArgHarborPreview = "preview"
+	// ArgHarborStatus limits a Harbor job list to one job status.
+	ArgHarborStatus = "status"
+	// ArgHarborRewardKey is the labelled reward a Harbor run summary uses as the
+	// primary reward. Empty lets the API pick one.
+	ArgHarborRewardKey = "reward-key"
+	// ArgHarborPassThreshold is the primary reward at or above which a Harbor run
+	// summary counts a trial as a pass.
+	ArgHarborPassThreshold = "pass-threshold"
 
 	// ArgEvaluationHasGroundTruth filters datasets by whether they include ground truth.
 	ArgEvaluationHasGroundTruth = "has-ground-truth"
@@ -1447,4 +1531,142 @@ const (
 	ArgInsightsDashboardSort = "sort"
 	// ArgInsightsDashboardSortDirection selects the Insights dashboard sort direction.
 	ArgInsightsDashboardSortDirection = "sort-direction"
+
+	// ArgADSWorkspace is the ADS workspace UUID that owns a secret or data flow.
+	ArgADSWorkspace = "workspace"
+	// ArgADSName is the name of an ADS workspace, token, or data flow.
+	ArgADSName = "name"
+	// ArgADSQueryInstanceSize is the ADS workspace query engine size.
+	ArgADSQueryInstanceSize = "query-instance-size"
+	// ArgADSTokenPurpose is the purpose of an ADS token.
+	ArgADSTokenPurpose = "purpose"
+	// ArgADSTokenWorkspaceUUIDs is the list of workspaces an ADS token is bound to.
+	ArgADSTokenWorkspaceUUIDs = "workspace-uuids"
+	// ArgADSTokenWorkspaceUUID filters ADS tokens by workspace.
+	ArgADSTokenWorkspaceUUID = "workspace-uuid"
+	// ArgADSTokenExpiresIn is the ADS token lifetime in seconds.
+	ArgADSTokenExpiresIn = "expires-in"
+	// ArgADSTokenPermissions is the list of permissions granted to an ADS token.
+	ArgADSTokenPermissions = "permissions"
+	// ArgADSPage is the page of ADS results to return.
+	ArgADSPage = "page"
+	// ArgADSPerPage is the number of ADS results per page.
+	ArgADSPerPage = "per-page"
+	// ArgADSSecretData is a key=value pair stored in an ADS workspace secret.
+	ArgADSSecretData = "data"
+	// ArgADSSecretDataFile is a JSON or YAML file of ADS workspace secret key-value pairs.
+	ArgADSSecretDataFile = "data-file"
+	// ArgADSDataFlowDesiredReplicas is the desired replica count of an ADS data flow.
+	ArgADSDataFlowDesiredReplicas = "desired-replicas"
+	// ArgADSDataFlowMaxReplicas is the maximum replica count of an ADS data flow.
+	ArgADSDataFlowMaxReplicas = "max-replicas"
+	// ArgADSDataFlowImageRef is the container image reference of an ADS data flow.
+	ArgADSDataFlowImageRef = "image-ref"
+	// ArgADSDataFlowManifestFile is a JSON or YAML ADS data flow manifest.
+	ArgADSDataFlowManifestFile = "manifest-file"
+	// ArgADSDataFlowSecretRefs is the list of workspace secrets an ADS data flow references.
+	ArgADSDataFlowSecretRefs = "secret-refs"
+	// ArgADSDataFlowClearSecretRefs removes every secret reference from an ADS data flow.
+	ArgADSDataFlowClearSecretRefs = "clear-secret-refs"
+	// ArgADSDataFlowRewindTo is the time an ADS data flow rewinds to.
+	ArgADSDataFlowRewindTo = "rewind-to"
+	// ArgADSFchainSHA256 is the SHA-256 checksum of an ADS function-chain archive.
+	ArgADSFchainSHA256 = "sha256"
+	// ArgADSFchainObjectKey is the object key of an uploaded ADS function-chain archive.
+	ArgADSFchainObjectKey = "object-key"
+	// Action Gateway data-plane and targeting arguments.
+	ArgActionGatewayEndpointID      = "endpoint-id"
+	ArgActionGatewayVersionID       = "version-id"
+	ArgActionGatewaySessionID       = "session-id"
+	ArgActionGatewayActorID         = "actor-id"
+	ArgActionGatewayDataPlaneURL    = "data-plane-url"
+	ArgActionGatewayDefaultEndpoint = "default-endpoint"
+	ArgActionGatewayQuery           = "query"
+	ArgActionGatewayProvider        = "provider"
+	ArgActionGatewayTag             = "tag"
+	ArgActionGatewayKnownFields     = "known-fields"
+	ArgActionGatewayConnectionID    = "connection-id"
+	ArgActionGatewayLimit           = "limit"
+	ArgActionGatewaySchemas         = "schemas"
+	ArgActionGatewayData            = "data"
+	ArgActionGatewayArg             = "arg"
+	ArgActionGatewayVersion         = "version"
+	ArgActionGatewayRationale       = "rationale"
+	ArgActionGatewayCacheMode       = "cache-mode"
+	ArgActionGatewayCacheMaxAge     = "cache-max-age"
+	ArgActionGatewayRequest         = "request"
+	ArgActionGatewayGetSchema       = "get-schema"
+	ArgActionGatewayFile            = "file"
+	ArgActionGatewayClient          = "client"
+	ArgActionGatewayName            = "name"
+
+	// Action Gateway catalog, tool, and pagination arguments.
+	ArgActionGatewayToolkitID      = "toolkit-id"
+	ArgActionGatewayToolbelt       = "toolbelt"
+	ArgActionGatewayPage           = "page"
+	ArgActionGatewayPerPage        = "per-page"
+	ArgActionGatewayPageSize       = "page-size"
+	ArgActionGatewayPageToken      = "page-token"
+	ArgActionGatewayProviders      = "providers"
+	ArgActionGatewayWindow         = "window"
+	ArgActionGatewayIncludeHistory = "include-history"
+
+	// Action Gateway endpoint and policy arguments.
+	ArgActionGatewayOwningUserID    = "owning-user-id"
+	ArgActionGatewayTools           = "tools"
+	ArgActionGatewayEmptyTools      = "empty-tools"
+	ArgActionGatewayPolicy          = "policy"
+	ArgActionGatewayPolicyFile      = "policy-file"
+	ArgActionGatewayConfig          = "config"
+	ArgActionGatewayConfigFile      = "config-file"
+	ArgActionGatewayVPCUUID         = "vpc-uuid"
+	ArgActionGatewayDefault         = "default"
+	ArgActionGatewayInsightsMetrics = "insights-metrics"
+	ArgActionGatewayInsightsLogs    = "insights-logs"
+	ArgActionGatewayInsightsTraces  = "insights-traces"
+
+	// Action Gateway connection arguments.
+	ArgActionGatewayUserID        = "user-id"
+	ArgActionGatewayStatus        = "status"
+	ArgActionGatewaySort          = "sort"
+	ArgActionGatewaySortDirection = "sort-direction"
+	ArgActionGatewayScopes        = "scopes"
+	ArgActionGatewayParam         = "param"
+	ArgActionGatewayCredentialID  = "credential-id"
+	ArgActionGatewayDOOAuth       = "do-oauth"
+	ArgActionGatewayNoBrowser     = "no-browser"
+	ArgActionGatewayNoWait        = "no-wait"
+
+	// Action Gateway provider credential arguments.
+	ArgActionGatewayDisplayName    = "display-name"
+	ArgActionGatewayKind           = "kind"
+	ArgActionGatewayAPIKey         = "api-key"
+	ArgActionGatewayAPIKeyStdin    = "api-key-stdin"
+	ArgActionGatewayClientID       = "client-id"
+	ArgActionGatewayClientSecret   = "client-secret"
+	ArgActionGatewayBaseURL        = "base-url"
+	ArgActionGatewayClearBaseURL   = "clear-base-url"
+	ArgActionGatewayReusableByTeam = "reusable-by-team"
+	ArgActionGatewayRedirectURL    = "redirect-url"
+
+	// Action Gateway toolbelt, MCP server, output view, session, user, and limit arguments.
+	ArgActionGatewayDescription       = "description"
+	ArgActionGatewaySearch            = "search"
+	ArgActionGatewayEndpoint          = "endpoint"
+	ArgActionGatewayTransport         = "transport"
+	ArgActionGatewayCredentialSource  = "credential-source"
+	ArgActionGatewayCredentialRef     = "credential-ref"
+	ArgActionGatewayOAuthClientID     = "oauth-client-id"
+	ArgActionGatewayOAuthClientSecret = "oauth-client-secret"
+	ArgActionGatewayOAuthAuthorizeURL = "oauth-authorize-url"
+	ArgActionGatewayOAuthTokenURL     = "oauth-token-url"
+	ArgActionGatewayOAuthScopes       = "oauth-scopes"
+	ArgActionGatewayOAuthTTL          = "oauth-ttl"
+	ArgActionGatewayEnabledTools      = "enabled-tools"
+	ArgActionGatewayTool              = "tool"
+	ArgActionGatewayToolID            = "tool-id"
+	ArgActionGatewayFields            = "fields"
+	ArgActionGatewayEndUserID         = "end-user-id"
+	ArgActionGatewayOverride          = "override"
+	ArgActionGatewayCategory          = "category"
 )

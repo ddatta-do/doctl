@@ -54,6 +54,10 @@ func (m *MicroVM) ColMap() map[string]string {
 		"FailureReason": "Failure Reason",
 		"Created":       "Created At",
 		"Egress":        "Egress",
+		"ForkID":        "Fork ID",
+		"ForkedFrom":    "Forked From",
+		"Privileged":    "Privileged",
+		"ImageMounts":   "Image Mounts",
 	}
 }
 
@@ -75,6 +79,10 @@ func (m *MicroVM) KV() []map[string]any {
 			"FailureReason": md.FailureReason,
 			"Created":       md.Created,
 			"Egress":        formatMicroVMEgress(md.EgressPolicy),
+			"ForkID":        md.ForkID,
+			"ForkedFrom":    md.ForkedFrom,
+			"Privileged":    md.Privileged,
+			"ImageMounts":   formatMicroVMImageMounts(md.ImageMounts),
 		})
 	}
 	return out
@@ -230,22 +238,24 @@ func (c *MicroVMCheckpoint) JSON(out io.Writer) error {
 
 func (c *MicroVMCheckpoint) Cols() []string {
 	return []string{
-		"ID", "MicroVMID", "MicroVMName", "Name", "Region", "Size", "Status", "MemoryBytes", "DiskBytes", "Created",
+		"ID", "MicroVMID", "MicroVMName", "OCIRef", "Name", "Region", "Size", "Status", "MemoryBytes", "DiskBytes", "Created", "FailureReason",
 	}
 }
 
 func (c *MicroVMCheckpoint) ColMap() map[string]string {
 	return map[string]string{
-		"ID":          "ID",
-		"MicroVMID":   "MicroVM ID",
-		"MicroVMName": "MicroVM Name",
-		"Name":        "Name",
-		"Region":      "Region",
-		"Size":        "Size",
-		"Status":      "Status",
-		"MemoryBytes": "Memory Bytes",
-		"DiskBytes":   "Disk Bytes",
-		"Created":     "Created At",
+		"ID":            "ID",
+		"MicroVMID":     "MicroVM ID",
+		"MicroVMName":   "MicroVM Name",
+		"OCIRef":        "OCI Ref",
+		"Name":          "Name",
+		"Region":        "Region",
+		"Size":          "Size",
+		"Status":        "Status",
+		"MemoryBytes":   "Memory Bytes",
+		"DiskBytes":     "Disk Bytes",
+		"Created":       "Created At",
+		"FailureReason": "Failure Reason",
 	}
 }
 
@@ -253,16 +263,18 @@ func (c *MicroVMCheckpoint) KV() []map[string]any {
 	out := make([]map[string]any, 0, len(c.Checkpoints))
 	for _, cp := range c.Checkpoints {
 		out = append(out, map[string]any{
-			"ID":          cp.ID,
-			"MicroVMID":   cp.MicroVMID,
-			"MicroVMName": cp.MicroVMName,
-			"Name":        cp.Name,
-			"Region":      cp.Region,
-			"Size":        formatMicroVMSize(cp.Size),
-			"Status":      string(cp.Status),
-			"MemoryBytes": cp.MemoryBytes,
-			"DiskBytes":   cp.DiskBytes,
-			"Created":     cp.Created,
+			"ID":            cp.ID,
+			"MicroVMID":     cp.MicroVMID,
+			"MicroVMName":   cp.MicroVMName,
+			"OCIRef":        cp.OCIRef,
+			"Name":          cp.Name,
+			"Region":        cp.Region,
+			"Size":          formatMicroVMSize(cp.Size),
+			"Status":        string(cp.Status),
+			"MemoryBytes":   cp.MemoryBytes,
+			"DiskBytes":     cp.DiskBytes,
+			"Created":       cp.Created,
+			"FailureReason": cp.FailureReason,
 		})
 	}
 	return out
@@ -342,6 +354,17 @@ func formatAccountLimits(l *godo.MicroVMAccountLimits) string {
 	}
 	return fmt.Sprintf("running=%d total=%d mem=%d disk=%d idle=%ds",
 		l.MaxConcurrentRunning, l.MaxTotalCount, l.MaxMemoryBytes, l.MaxDiskBytes, l.MaxIdleTimeoutSeconds)
+}
+
+func formatMicroVMImageMounts(mounts []godo.MicroVMImageMount) string {
+	if len(mounts) == 0 {
+		return ""
+	}
+	parts := make([]string, len(mounts))
+	for i, m := range mounts {
+		parts[i] = m.Target + "=" + m.OCIRef
+	}
+	return strings.Join(parts, "; ")
 }
 
 func formatMicroVMSource(src *godo.MicroVMSource) string {

@@ -287,6 +287,7 @@ type tcMocks struct {
 	terminal              *domocks.MockTerminal
 	monitoring            *domocks.MockMonitoringService
 	insights              *domocks.MockInsightsService
+	ads                   *domocks.MockADSService
 	serverless            *domocks.MockServerlessService
 	appBuilderFactory     *builder.MockComponentBuilderFactory
 	appBuilder            *builder.MockComponentBuilder
@@ -295,6 +296,7 @@ type tcMocks struct {
 	partnerAttachments    *domocks.MockPartnerAttachmentsService
 	spacesKeys            *domocks.MockSpacesKeysService
 	agentPlatform         *domocks.MockAgentPlatformService
+	harbor                *domocks.MockHarborService
 	dedicatedInferences   *domocks.MockDedicatedInferenceService
 	inference             *domocks.MockInferenceService
 	nfs                   *domocks.MockNfsService
@@ -303,6 +305,7 @@ type tcMocks struct {
 	security              *domocks.MockSecurityService
 	hostedAgents          *domocks.MockHostedAgentsService
 	hostedAgentTriggers   *domocks.MockHostedAgentTriggersService
+	actionGateway         *domocks.MockActionGatewayService
 	secrets               *domocks.MockSecretsService
 	vectorDBs             *domocks.MockVectorDBsService
 	signals               *domocks.MockSignalsService
@@ -369,6 +372,7 @@ func withTestClient(t *testing.T, tFn testFn) {
 		terminal:              domocks.NewMockTerminal(ctrl),
 		monitoring:            domocks.NewMockMonitoringService(ctrl),
 		insights:              domocks.NewMockInsightsService(ctrl),
+		ads:                   domocks.NewMockADSService(ctrl),
 		serverless:            domocks.NewMockServerlessService(ctrl),
 		appBuilderFactory:     builder.NewMockComponentBuilderFactory(ctrl),
 		appBuilder:            builder.NewMockComponentBuilder(ctrl),
@@ -377,6 +381,7 @@ func withTestClient(t *testing.T, tFn testFn) {
 		partnerAttachments:    domocks.NewMockPartnerAttachmentsService(ctrl),
 		spacesKeys:            domocks.NewMockSpacesKeysService(ctrl),
 		agentPlatform:         domocks.NewMockAgentPlatformService(ctrl),
+		harbor:                domocks.NewMockHarborService(ctrl),
 		dedicatedInferences:   domocks.NewMockDedicatedInferenceService(ctrl),
 		inference:             domocks.NewMockInferenceService(ctrl),
 		nfs:                   domocks.NewMockNfsService(ctrl),
@@ -385,6 +390,7 @@ func withTestClient(t *testing.T, tFn testFn) {
 		security:              domocks.NewMockSecurityService(ctrl),
 		hostedAgents:          domocks.NewMockHostedAgentsService(ctrl),
 		hostedAgentTriggers:   domocks.NewMockHostedAgentTriggersService(ctrl),
+		actionGateway:         domocks.NewMockActionGatewayService(ctrl),
 		secrets:               domocks.NewMockSecretsService(ctrl),
 		vectorDBs:             domocks.NewMockVectorDBsService(ctrl),
 		signals:               domocks.NewMockSignalsService(ctrl),
@@ -448,11 +454,13 @@ func withTestClient(t *testing.T, tFn testFn) {
 		Apps:                func() do.AppsService { return tm.apps },
 		Monitoring:          func() do.MonitoringService { return tm.monitoring },
 		Insights:            func() do.InsightsService { return tm.insights },
+		ADS:                 func() do.ADSService { return tm.ads },
 		Serverless:          func() do.ServerlessService { return tm.serverless },
 		OAuth:               func() do.OAuthService { return tm.oauth },
 		PartnerAttachments:  func() do.PartnerAttachmentsService { return tm.partnerAttachments },
 		SpacesKeys:          func() do.SpacesKeysService { return tm.spacesKeys },
 		AgentPlatform:       func() do.AgentPlatformService { return tm.agentPlatform },
+		Harbor:              func() do.HarborService { return tm.harbor },
 		DedicatedInferences: func() do.DedicatedInferenceService { return tm.dedicatedInferences },
 		Inference:           func() do.InferenceService { return tm.inference },
 		Nfs:                 func() do.NfsService { return tm.nfs },
@@ -461,6 +469,7 @@ func withTestClient(t *testing.T, tFn testFn) {
 		Security:            func() do.SecurityService { return tm.security },
 		HostedAgents:        func() do.HostedAgentsService { return tm.hostedAgents },
 		HostedAgentTriggers: func() do.HostedAgentTriggersService { return tm.hostedAgentTriggers },
+		ActionGateway:       func() do.ActionGatewayService { return tm.actionGateway },
 		Secrets:             func() do.SecretsService { return tm.secrets },
 		VectorDBs:           func() do.VectorDBsService { return tm.vectorDBs },
 		Signals:             func() do.SignalsService { return tm.signals },
